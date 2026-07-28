@@ -1,6 +1,5 @@
 .idea
 target/
-allure-report/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
