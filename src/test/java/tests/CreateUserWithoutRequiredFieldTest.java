@@ -1,69 +1,68 @@
 package tests;
 
+import api.UserClient;
+import io.qameta.allure.Description;
+import io.qameta.allure.junit4.DisplayName;
+import models.User;
 import org.junit.Test;
-import api.ApiEndpoints;
 
-import java.util.HashMap;
-import java.util.Map;
-
-import static io.restassured.RestAssured.given;
+import static org.apache.http.HttpStatus.SC_FORBIDDEN;
 import static org.hamcrest.Matchers.equalTo;
 
 public class CreateUserWithoutRequiredFieldTest {
 
-  @Test
+    private final UserClient userClient = new UserClient();
+
+
+    @Test
+    @DisplayName("Создание пользователя без email")
+    @Description("Проверка ошибки при создании пользователя без обязательного поля email")
     public void createUserWithoutEmailTest() {
 
-        Map<String, String> user = new HashMap<>();
-        user.put("password", "password");
-        user.put("name", "Test User");
+        User user = new User(
+                null,
+                "password",
+                "Test User"
+        );
 
-        given()
-                .header("Content-Type", "application/json")
-                .body(user)
-                .when()
-                .post(ApiEndpoints.REGISTER)
-                .then()
-                .log().all()
-                .statusCode(403)
+        userClient.createUser(user)
+                .statusCode(SC_FORBIDDEN)
                 .body("success", equalTo(false))
                 .body("message", equalTo("Email, password and name are required fields"));
     }
 
+
     @Test
+    @DisplayName("Создание пользователя без пароля")
+    @Description("Проверка ошибки при создании пользователя без обязательного поля password")
     public void createUserWithoutPasswordTest() {
 
-        Map<String, String> user = new HashMap<>();
-        user.put("email", "test" + System.currentTimeMillis() + "@test.ru");
-        user.put("name", "Test User");
+        User user = new User(
+                "test" + System.currentTimeMillis() + "@test.ru",
+                null,
+                "Test User"
+        );
 
-        given()
-                .header("Content-Type", "application/json")
-                .body(user)
-                .when()
-                .post(ApiEndpoints.REGISTER)
-                .then()
-                .log().all()
-                .statusCode(403)
+        userClient.createUser(user)
+                .statusCode(SC_FORBIDDEN)
                 .body("success", equalTo(false))
                 .body("message", equalTo("Email, password and name are required fields"));
     }
 
+
     @Test
+    @DisplayName("Создание пользователя без имени")
+    @Description("Проверка ошибки при создании пользователя без обязательного поля name")
     public void createUserWithoutNameTest() {
 
-        Map<String, String> user = new HashMap<>();
-        user.put("email", "test" + System.currentTimeMillis() + "@test.ru");
-        user.put("password", "password");
+        User user = new User(
+                "test" + System.currentTimeMillis() + "@test.ru",
+                "password",
+                null
+        );
 
-        given()
-                .header("Content-Type", "application/json")
-                .body(user)
-                .when()
-                .post(ApiEndpoints.REGISTER)
-                .then()
-                .log().all()
-                .statusCode(403)
+        userClient.createUser(user)
+                .statusCode(SC_FORBIDDEN)
                 .body("success", equalTo(false))
                 .body("message", equalTo("Email, password and name are required fields"));
     }

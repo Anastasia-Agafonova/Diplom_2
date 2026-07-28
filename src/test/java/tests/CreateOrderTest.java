@@ -1,152 +1,74 @@
 package tests;
 
-import api.ApiEndpoints;
-import helpers.UserGenerator;
-import models.User;
+import api.OrderClient;
+import io.qameta.allure.Description;
+import io.qameta.allure.junit4.DisplayName;
+import model.OrderRequest;
 import org.junit.Test;
-
 import java.util.List;
-import java.util.Map;
-import java.util.HashMap;
 
-import static io.restassured.RestAssured.given;
+import static org.apache.http.HttpStatus.*;
 import static org.hamcrest.Matchers.equalTo;
 
 public class CreateOrderTest {
 
-    private String getAccessToken(User user) {
+    private final OrderClient orderClient = new OrderClient();
 
-        return given()
-                .header("Content-Type", "application/json")
-                .body(user)
-                .when()
-                .post(ApiEndpoints.LOGIN)
-                .then()
-                .extract()
-                .path("accessToken");
-    }
-
-    private Map<String, List<String>> createOrderBody(List<String> ingredients) {
-
-        Map<String, List<String>> order = new HashMap<>();
-
-        order.put("ingredients", ingredients);
-
-        return order;
-    }
-
-// Создание заказа с авторизацией
     @Test
+    @DisplayName("Создание заказа авторизованным пользователем")
+    @Description("Проверка успешного создания заказа с авторизацией")
     public void createOrderWithAuthorizationTest() {
+        OrderRequest orderRequest = new OrderRequest(List.of("61c0c5a71d1f82001bdaaa6d"));
 
-        User user = UserGenerator.createRandomUser();
-
-        given()
-                .header("Content-Type", "application/json")
-                .body(user)
-                .when()
-                .post(ApiEndpoints.REGISTER)
-                .then()
-                .statusCode(200)
-                .body("success", equalTo(true));
-
-        String accessToken = getAccessToken(user);
-
-        Map<String, List<String>> order =
-                createOrderBody(
-                        List.of("61c0c5a71d1f82001bdaaa6d")
-                );
-// Создаем заказ с токеном
-        given()
-                .header("Authorization", accessToken)
-                .header("Content-Type", "application/json")
-                .body(order)
-                .when()
-                .post(ApiEndpoints.CREATE_ORDER)
-                .then()
-                .log().all()
-                .statusCode(200)
+        orderClient.createOrder(orderRequest, "token")
+                .statusCode(SC_OK)
                 .body("success", equalTo(true));
     }
 
-// Создание заказа без авторизации
     @Test
+    @DisplayName("Создание заказа без авторизации")
+    @Description("Проверка создания заказа без токена")
     public void createOrderWithoutAuthorizationTest() {
+        OrderRequest orderRequest = new OrderRequest(List.of("61c0c5a71d1f82001bdaaa6d"));
 
-        Map<String, List<String>> order =
-                createOrderBody(
-                        List.of("61c0c5a71d1f82001bdaaa6d")
-                );
-
-        given()
-                .header("Content-Type", "application/json")
-                .body(order)
-                .when()
-                .post(ApiEndpoints.CREATE_ORDER)
-                .then()
-                .log().all()
-                .statusCode(200)
+        orderClient.createOrderWithoutAuthorization(orderRequest)
+                .statusCode(SC_OK)
                 .body("success", equalTo(true));
     }
 
-// Создаем заказ с ингредиентами
     @Test
+    @DisplayName("Создание заказа с ингредиентами")
+    @Description("Проверка создания заказа с несколькими ингредиентами")
     public void createOrderWithIngredientsTest() {
+        OrderRequest orderRequest = new OrderRequest(List.of(
+                "61c0c5a71d1f82001bdaaa6d",
+                "61c0c5a71d1f82001bdaaa6f"
+        ));
 
-        Map<String, List<String>> order =
-                createOrderBody(
-                        List.of(
-                                "61c0c5a71d1f82001bdaaa6d",
-                                "61c0c5a71d1f82001bdaaa6f"
-                        )
-                );
-
-        given()
-                .header("Content-Type", "application/json")
-                .body(order)
-                .when()
-                .post(ApiEndpoints.CREATE_ORDER)
-                .then()
-                .log().all()
-                .statusCode(200)
+        orderClient.createOrderWithoutAuthorization(orderRequest)
+                .statusCode(SC_OK)
                 .body("success", equalTo(true));
     }
 
-// Создаем заказ без ингредиентов
     @Test
+    @DisplayName("Создание заказа без ингредиентов")
+    @Description("Проверка ошибки 400 Bad Request при отправке пустого списка ингредиентов")
     public void createOrderWithoutIngredientsTest() {
+        OrderRequest orderRequest = new OrderRequest(List.of());
 
-        Map<String, List<String>> order =
-                createOrderBody(
-                        List.of()
-                );
-
-        given()
-                .header("Content-Type", "application/json")
-                .body(order)
-                .when()
-                .post(ApiEndpoints.CREATE_ORDER)
-                .then()
-                .log().all()
-                .statusCode(400)
-                .body("success", equalTo(false));
+        orderClient.createOrderWithoutAuthorization(orderRequest)
+                .statusCode(SC_BAD_REQUEST)
+                .body("success", equalTo(false))
+                .body("message", equalTo("Ingredient ids must be provided"));
     }
-// Создаем заказ с неверным хешем ингредиента
+
     @Test
+    @DisplayName("Создание заказа с неверным хешем ингредиента")
+    @Description("Проверка ошибки 500 Internal Server Error при передаче несуществующего ID")
     public void createOrderWithIncorrectIngredientHashTest() {
+        OrderRequest orderRequest = new OrderRequest(List.of("123456789"));
 
-        Map<String, List<String>> order =
-                createOrderBody(
-                        List.of("123456789")
-                );
-
-        given()
-                .header("Content-Type", "application/json")
-                .body(order)
-                .when()
-                .post(ApiEndpoints.CREATE_ORDER)
-                .then()
-                .log().all()
-                .statusCode(500);
+        orderClient.createOrderWithoutAuthorization(orderRequest)
+                .statusCode(SC_INTERNAL_SERVER_ERROR);
     }
 }

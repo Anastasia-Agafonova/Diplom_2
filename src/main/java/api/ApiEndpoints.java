@@ -13,5 +13,8 @@ public class ApiEndpoints {
 
     public static final String CREATE_ORDER =
             BASE_URL + "/api/orders";
+
+    public static final String DELETE_USER =
+            BASE_URL + "/api/auth/user";
 }
 

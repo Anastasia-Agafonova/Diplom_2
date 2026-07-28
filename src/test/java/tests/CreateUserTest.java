@@ -1,51 +1,65 @@
 package tests;
 
-import api.ApiEndpoints;
-
-import org.junit.Test;
+import api.UserClient;
+import io.qameta.allure.Description;
+import io.qameta.allure.junit4.DisplayName;
 import models.User;
-import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.equalTo;
+import org.junit.After;
+import org.junit.Test;
 import helpers.UserGenerator;
+
+import static org.apache.http.HttpStatus.*;
+import static org.hamcrest.Matchers.equalTo;
 
 public class CreateUserTest {
 
-    @Test
-    public void createUniqueUserTest() {
-        User user = UserGenerator.createRandomUser();
+    private final UserClient userClient = new UserClient();
 
-        given()
-                .header("Content-Type", "application/json")
-                .body(user)
-                .when()
-                .post(ApiEndpoints.REGISTER)
-                .then()
-                .log().all()
-                .statusCode(200)
-                .body("success", equalTo(true));
+    private String accessToken;
+
+
+    @After
+    public void deleteCreatedUser() {
+
+        if (accessToken != null) {
+            userClient.deleteUser(accessToken)
+                    .statusCode(SC_ACCEPTED)
+                    .body("success", equalTo(true));
+        }
     }
 
+
     @Test
-    public void createAlreadyRegisteredUserTest() {
+    @DisplayName("Создание уникального пользователя")
+    @Description("Проверка успешного создания нового пользователя")
+    public void createUniqueUserTest() {
+
         User user = UserGenerator.createRandomUser();
 
-        given()
-                .header("Content-Type", "application/json")
-                .body(user)
-                .when()
-                .post(ApiEndpoints.REGISTER)
-                .then()
-                .statusCode(200)
-                .body("success", equalTo(true));
+        accessToken = userClient.createUser(user)
+                .statusCode(SC_OK)
+                .body("success", equalTo(true))
+                .extract()
+                .path("accessToken");
+    }
 
-        given()
-                .header("Content-type", "application/json")
-                .body(user)
-                .when()
-                .post(ApiEndpoints.REGISTER)
-                .then()
-                .log().all()
-                .statusCode(403)
+
+    @Test
+    @DisplayName("Создание уже зарегистрированного пользователя")
+    @Description("Проверка ошибки при попытке повторной регистрации пользователя")
+    public void createAlreadyRegisteredUserTest() {
+
+        User user = UserGenerator.createRandomUser();
+
+        accessToken = userClient.createUser(user)
+                .statusCode(SC_OK)
+                .body("success", equalTo(true))
+                .extract()
+                .path("accessToken");
+
+
+        userClient.createUser(user)
+                .statusCode(SC_FORBIDDEN)
                 .body("success", equalTo(false))
                 .body("message", equalTo("User already exists"));
     }

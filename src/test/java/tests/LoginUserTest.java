@@ -1,62 +1,98 @@
 package tests;
 
-import api.ApiEndpoints;
+import api.UserClient;
 import helpers.UserGenerator;
+import io.qameta.allure.Description;
+import io.qameta.allure.junit4.DisplayName;
 import models.User;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
-import java.util.HashMap;
-import java.util.Map;
-
-import static io.restassured.RestAssured.given;
+import static org.apache.http.HttpStatus.*;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
 
+
 public class LoginUserTest {
 
+    private final UserClient userClient = new UserClient();
+
+    private User user;
+    private String accessToken;
+
+
+    @Before
+    public void createUser() {
+
+        user = UserGenerator.createRandomUser();
+
+        accessToken = userClient.createUser(user)
+                .statusCode(SC_OK)
+                .body("success", equalTo(true))
+                .extract()
+                .path("accessToken");
+    }
+
+
+    @After
+    public void deleteUser() {
+
+        if (accessToken != null) {
+
+            userClient.deleteUser(accessToken)
+                    .statusCode(SC_ACCEPTED)
+                    .body("success", equalTo(true));
+        }
+    }
+
+
     @Test
+    @DisplayName("Авторизация существующего пользователя")
+    @Description("Проверка успешной авторизации пользователя с корректными данными")
     public void loginWithExistingUserTest() {
 
-        User user = UserGenerator.createRandomUser();
-
-        given()
-                .header("Content-Type", "application/json")
-                .body(user)
-                .when()
-                .post(ApiEndpoints.REGISTER)
-                .then()
-                .statusCode(200)
-                .body("success", equalTo(true));
-
-        given()
-                .header("Content-Type", "application/json")
-                .body(user)
-                .when()
-                .post(ApiEndpoints.LOGIN)
-                .then()
-                .log().all()
-                .statusCode(200)
+        userClient.loginUser(user)
+                .statusCode(SC_OK)
                 .body("success", equalTo(true))
                 .body("accessToken", notNullValue())
                 .body("refreshToken", notNullValue());
     }
 
+
     @Test
-    public void loginWithIncorrectDataTest() {
+    @DisplayName("Авторизация с неверным email")
+    @Description("Проверка ошибки при авторизации с несуществующим email")
+    public void loginWithIncorrectEmailTest() {
 
-        Map<String, String> user = new HashMap<>();
+        User userWithWrongEmail = new User(
+                "wrong" + System.currentTimeMillis() + "@test.ru",
+                user.getPassword(),
+                user.getName()
+        );
 
-        user.put("email", "wrong" + System.currentTimeMillis() + "@test.ru");
-        user.put("password", "wrongPassword");
 
-        given()
-                .header("Content-Type", "application/json")
-                .body(user)
-                .when()
-                .post(ApiEndpoints.LOGIN)
-                .then()
-                .log().all()
-                .statusCode(401)
+        userClient.loginUser(userWithWrongEmail)
+                .statusCode(SC_UNAUTHORIZED)
+                .body("success", equalTo(false))
+                .body("message", equalTo("email or password are incorrect"));
+    }
+
+
+    @Test
+    @DisplayName("Авторизация с неверным паролем")
+    @Description("Проверка ошибки при авторизации с неправильным паролем")
+    public void loginWithIncorrectPasswordTest() {
+
+        User userWithWrongPassword = new User(
+                user.getEmail(),
+                "wrongPassword",
+                user.getName()
+        );
+
+
+        userClient.loginUser(userWithWrongPassword)
+                .statusCode(SC_UNAUTHORIZED)
                 .body("success", equalTo(false))
                 .body("message", equalTo("email or password are incorrect"));
     }
