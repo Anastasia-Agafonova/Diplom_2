@@ -1,5 +1,6 @@
 package api;
 
+import io.qameta.allure.Step;
 import io.restassured.response.ValidatableResponse;
 import models.User;
 
@@ -7,9 +8,10 @@ import static io.restassured.RestAssured.given;
 
 public class UserClient {
 
+    @Step("Создать пользователя с email {user.email}")
     public ValidatableResponse createUser(User user) {
 
-        return given()
+         return given()
                 .contentType("application/json")
                 .body(user)
                 .when()
@@ -17,6 +19,7 @@ public class UserClient {
                 .then();
     }
 
+    @Step("Авторизовать пользователя с email {user.email}")
     public ValidatableResponse loginUser(User user) {
 
         return given()
@@ -27,7 +30,7 @@ public class UserClient {
                 .then();
     }
 
-
+    @Step("Удалить пользователя")
     public ValidatableResponse deleteUser(String accessToken) {
 
         return given()
